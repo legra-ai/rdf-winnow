@@ -82,11 +82,20 @@ fn label_err(input: &Input<'_>) -> ErrMode<ContextError> {
 mod tests {
     use winnow::Partial;
     use winnow::error::ErrMode;
+    use winnow::stream::StreamIsPartial;
 
     use super::*;
 
     fn input(bytes: &[u8]) -> Input<'_> {
         Partial::new(bytes)
+    }
+
+    #[test]
+    fn completed_input_leaves_the_final_dot() {
+        let mut inp = input(b"_:foo.");
+        let _ = inp.complete();
+        assert_eq!(blank_node_label(&mut inp).unwrap(), b"foo");
+        assert_eq!(&*inp, b".");
     }
 
     #[test]
