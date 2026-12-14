@@ -12,7 +12,7 @@
 
 use winnow::Parser;
 use winnow::error::{AddContext, ContextError, ErrMode, Needed, ParserError, StrContext};
-use winnow::stream::Stream;
+use winnow::stream::{Stream, StreamIsPartial};
 use winnow::token::take;
 
 use crate::{Input, RdfResult};
@@ -21,14 +21,14 @@ use crate::{Input, RdfResult};
 ///
 /// # Errors
 ///
-/// - `ErrMode::Incomplete(Needed)` if the input ends before a full code point
-///   is available.
+/// - `ErrMode::Incomplete(Needed)` if partial input ends before a full code point
+///   is available. Complete input at EOF or with truncated UTF-8 backtracks.
 /// - `ErrMode::Backtrack` tagged `"utf8_char"` if the leading byte is not a
 ///   valid UTF-8 start byte, or if the decoded bytes are not valid UTF-8.
 pub fn utf8_char(input: &mut Input<'_>) -> RdfResult<char> {
     let bytes: &[u8] = &*input;
     if bytes.is_empty() {
-        return Err(ErrMode::Incomplete(Needed::new(1)));
+        return Err(end_of_input(input, 1));
     }
     let len = match bytes[0] {
         0x00..=0x7F => 1,
@@ -38,13 +38,21 @@ pub fn utf8_char(input: &mut Input<'_>) -> RdfResult<char> {
         _ => return Err(backtrack_utf8_error(input)),
     };
     if bytes.len() < len {
-        return Err(ErrMode::Incomplete(Needed::new(len - bytes.len())));
+        return Err(end_of_input(input, len - bytes.len()));
     }
     let slice: &[u8] = take(len).parse_next(input)?;
     let s = std::str::from_utf8(slice).map_err(|_| backtrack_utf8_error(input))?;
     Ok(s.chars()
         .next()
         .expect("validated UTF-8 slice is non-empty"))
+}
+
+fn end_of_input(input: &Input<'_>, missing: usize) -> ErrMode<ContextError> {
+    if input.is_partial() {
+        ErrMode::Incomplete(Needed::new(missing))
+    } else {
+        backtrack_utf8_error(input)
+    }
 }
 
 fn backtrack_utf8_error(input: &Input<'_>) -> ErrMode<ContextError> {
