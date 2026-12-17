@@ -53,6 +53,7 @@ pub enum OwlName<'a> {
 /// SPARQL 1.0 `PN_LOCAL`; or a bare SPARQL 1.0 `PN_LOCAL`.
 ///
 /// The caller checks that a delimiter of its syntax follows.
+#[inline]
 pub fn owl_name<'a>(input: &mut Input<'a>) -> RdfResult<OwlName<'a>> {
     prefixed(input, NameProduction::PnLocalSparql10)
 }
@@ -60,31 +61,25 @@ pub fn owl_name<'a>(input: &mut Input<'a>) -> RdfResult<OwlName<'a>> {
 /// Match a SPARQL 1.1 / Turtle `PNAME_LN` or `PNAME_NS` (local names with
 /// `PLX` escapes). A name without a colon is returned as
 /// [`OwlName::Bare`] only when it is a `PN_PREFIX`.
+#[inline]
 pub fn sparql_prefixed_name<'a>(input: &mut Input<'a>) -> RdfResult<OwlName<'a>> {
     prefixed(input, NameProduction::PnLocal)
 }
 
+#[inline]
 fn prefixed<'a>(input: &mut Input<'a>, local: NameProduction) -> RdfResult<OwlName<'a>> {
     let prefix = NameProduction::PnPrefix.take_optional(input)?;
     match Window::of(input).first() {
         Some(b':') => {
             input.next_slice(1);
             let local = local.take_optional(input)?;
-            Ok(OwlName::Prefixed(PrefixedName {
-                prefix: scanned_text(prefix),
-                local: scanned_text(local),
-            }))
+            Ok(OwlName::Prefixed(PrefixedName { prefix, local }))
         }
-        _ if !prefix.is_empty() => Ok(OwlName::Bare(scanned_text(prefix))),
+        _ if !prefix.is_empty() => Ok(OwlName::Bare(prefix)),
         _ if local == NameProduction::PnLocalSparql10 => {
             let bare = local.take(input, "owl_name")?;
-            Ok(OwlName::Bare(scanned_text(bare)))
+            Ok(OwlName::Bare(bare))
         }
         _ => Err(backtrack(input, "sparql_prefixed_name")),
     }
-}
-
-/// The text of scanned name bytes, which are whole UTF-8 scalars.
-fn scanned_text(bytes: &[u8]) -> &str {
-    core::str::from_utf8(bytes).expect("a name scan ends on a scalar boundary")
 }

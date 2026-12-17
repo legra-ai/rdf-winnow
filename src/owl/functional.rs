@@ -55,6 +55,7 @@ impl FunctionalPunctuation {
 }
 
 /// Match one Functional-Style punctuation token.
+#[inline]
 pub fn functional_punctuation(input: &mut Input<'_>) -> RdfResult<FunctionalPunctuation> {
     let window = Window::of(input);
     let (token, width) = match window {
