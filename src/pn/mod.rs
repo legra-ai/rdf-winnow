@@ -27,7 +27,6 @@
 
 mod chars;
 mod classes;
-mod escape;
 mod names;
 mod util;
 

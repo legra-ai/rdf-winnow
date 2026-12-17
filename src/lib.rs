@@ -18,13 +18,15 @@ pub mod delimit;
 pub mod iri;
 pub mod lang;
 pub mod numeric;
+pub mod owl;
 pub mod pn;
+mod scanned;
 pub mod string;
 pub mod triple_term;
 pub mod utf8;
 pub mod whitespace;
 
-pub use blank::blank_node_label;
+pub use blank::{blank_node_label, is_blank_node_label};
 pub use boolean::boolean_literal;
 pub use delimit::Delimited;
 pub use iri::{absolute_iri_ref, iri_ref, is_absolute_iri};
