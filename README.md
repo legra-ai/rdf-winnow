@@ -22,12 +22,21 @@ the distinction between incomplete input and invalid syntax.
 - quoted string forms and escapes;
 - prefixed-name components;
 - RDF-star/triple-term delimiters;
-- UTF-8 characters, whitespace, and comments.
+- UTF-8 characters, whitespace, and comments;
+- the OWL 2 Functional-Style and Manchester Syntax tokens in [`owl`]:
+  full IRIs (validated absolute RFC 3987 IRIs), abbreviated and simple IRIs,
+  quoted strings, `nonNegativeInteger`, Manchester numbers, and the
+  punctuation of both syntaxes.
+
+Name tokens (`PN_PREFIX`, `PN_LOCAL`, blank-node labels, OWL local names)
+are scanned by [`iri-namespace`](https://docs.rs/iri-namespace), and IRIs
+are validated by [`iri-rfc3987`](https://docs.rs/iri-rfc3987), in the pass
+that finds the token's end, so each rule exists in one place.
 
 It does not parse a complete RDF document, build a graph, perform IRI
 resolution, or assign application semantics to a datatype. A caller composes
 these primitives into Turtle, `TriG`, N-Triples, N-Quads, or another RDF
-syntax.
+syntax, or into OWL 2 Functional-Style or Manchester Syntax.
 
 ## Partial input
 

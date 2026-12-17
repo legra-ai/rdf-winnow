@@ -5,6 +5,7 @@
 //! without UCHAR-escape decoding. Callers perform UTF-8
 //! validation and escape expansion on the returned slice.
 
+use iri_rfc3987::IriRef;
 use winnow::Parser;
 use winnow::combinator::{alt, delimited};
 use winnow::error::{AddContext, ContextError, ErrMode, Needed, ParserError, StrContext};
@@ -62,22 +63,18 @@ pub fn absolute_iri_ref<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
 }
 
 /// Test whether `bytes` begins with a valid RFC 3986 §3.1 scheme
-/// prefix and a `:`. Public so format-specific parsers (and tests)
-/// can share the rule with [`absolute_iri_ref`].
+/// prefix and a `:`, as decided by [`iri_rfc3987::IriRef`]. Public so
+/// format-specific parsers (and tests) can share the rule with
+/// [`absolute_iri_ref`].
 #[must_use]
 pub fn is_absolute_iri(bytes: &[u8]) -> bool {
-    let Some(colon_pos) = bytes.iter().position(|&b| b == b':') else {
+    let Some(colon) = memchr::memchr(b':', bytes) else {
         return false;
     };
-    let scheme = &bytes[..colon_pos];
-    let mut iter = scheme.iter();
-    let Some(&first) = iter.next() else {
-        return false;
-    };
-    if !first.is_ascii_alphabetic() {
-        return false;
-    }
-    iter.all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+    core::str::from_utf8(&bytes[..=colon])
+        .ok()
+        .and_then(|scheme| IriRef::parse(scheme).ok())
+        .is_some_and(|reference| reference.has_scheme())
 }
 
 /// Whether a byte may appear unescaped in an IRIREF body: at least

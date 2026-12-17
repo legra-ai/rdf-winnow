@@ -4,91 +4,18 @@
 //! PN_CHARS)?`. Returns the byte slice of the label **without** the `_:`
 //! prefix.
 
+use iri_namespace::NameProduction;
 use winnow::Parser;
-use winnow::error::{AddContext, ContextError, ErrMode, ParserError, StrContext};
-use winnow::stream::{Offset, Stream};
-use winnow::token::take;
 
-use crate::pn::{is_pn_chars, is_pn_chars_u};
-use crate::utf8::utf8_char;
+use crate::scanned::ScannedName;
 use crate::{Input, RdfResult};
 
 /// Match a blank-node label, returning the label bytes (without the
-/// leading `_:`).
+/// leading `_:`). The label body is the SPARQL 1.0 `PN_LOCAL`
+/// production, scanned by [`iri_namespace`].
 pub fn blank_node_label<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
-    // '_:' prefix.
     (b'_', b':').parse_next(input)?;
-
-    let label_start = input.checkpoint();
-
-    // Head: PN_CHARS_U | [0-9].
-    {
-        let before_head = input.checkpoint();
-        match utf8_char(input) {
-            Ok(c) if is_pn_chars_u(c) || c.is_ascii_digit() => {}
-            Ok(_) => {
-                input.reset(&before_head);
-                return Err(label_err(input));
-            }
-            Err(ErrMode::Incomplete(needed)) => {
-                input.reset(&before_head);
-                return Err(ErrMode::Incomplete(needed));
-            }
-            Err(e) => {
-                input.reset(&before_head);
-                return Err(e);
-            }
-        }
-    }
-
-    // Tail: (PN_CHARS | '.')* PN_CHARS — strip trailing dots. ASCII runs
-    // are scanned whole; other code points are decoded one at a time.
-    let mut last_ok = input.offset_from(&label_start);
-    loop {
-        let rest: &[u8] = input;
-        let run = rest.iter().take_while(|&&byte| is_ascii_tail(byte)).count();
-        if let Some(last) = rest[..run].iter().rposition(|&byte| byte != b'.') {
-            last_ok = input.offset_from(&label_start) + last + 1;
-        }
-        let _ = input.next_slice(run);
-        if rest.get(run).is_some_and(u8::is_ascii) {
-            break;
-        }
-        let before = input.checkpoint();
-        match utf8_char(input) {
-            Ok('.') => {
-                // Tentative — keep going; may be followed by PN_CHARS.
-            }
-            Ok(c) if is_pn_chars(c) => {
-                last_ok = input.offset_from(&label_start);
-            }
-            Err(ErrMode::Incomplete(needed)) => {
-                input.reset(&before);
-                return Err(ErrMode::Incomplete(needed));
-            }
-            Ok(_) | Err(_) => {
-                input.reset(&before);
-                break;
-            }
-        }
-    }
-
-    input.reset(&label_start);
-    let slice: &[u8] = take::<_, _, ErrMode<ContextError>>(last_ok)
-        .parse_next(input)
-        .expect("offset within known prefix must be takeable");
-    Ok(slice)
-}
-
-/// An ASCII byte of the label tail: `PN_CHARS` or `.`.
-fn is_ascii_tail(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.')
-}
-
-fn label_err(input: &Input<'_>) -> ErrMode<ContextError> {
-    let checkpoint = input.checkpoint();
-    let err = <ContextError as ParserError<Input<'_>>>::from_input(input);
-    ErrMode::Backtrack(err.add_context(input, &checkpoint, StrContext::Label("blank_node_label")))
+    NameProduction::PnLocalSparql10.take(input, "blank_node_label")
 }
 
 #[cfg(test)]
