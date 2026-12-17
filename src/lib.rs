@@ -14,6 +14,7 @@ use winnow::Partial;
 
 pub mod blank;
 pub mod boolean;
+pub mod delimit;
 pub mod iri;
 pub mod lang;
 pub mod numeric;
@@ -25,6 +26,7 @@ pub mod whitespace;
 
 pub use blank::blank_node_label;
 pub use boolean::boolean_literal;
+pub use delimit::Delimited;
 pub use iri::{absolute_iri_ref, iri_ref, is_absolute_iri};
 pub use lang::{LangDirection, LangTag, lang_tag};
 pub use numeric::{NumericKind, NumericLiteral, numeric_literal};
