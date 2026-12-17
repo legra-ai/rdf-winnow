@@ -10,6 +10,14 @@ use winnow::Parser;
 use crate::scanned::ScannedName;
 use crate::{Input, RdfResult};
 
+/// Whether `label` is a whole blank-node label body (the text after
+/// `_:`), as a writer checks before emitting it.
+#[must_use]
+pub fn is_blank_node_label(label: &str) -> bool {
+    let scan = NameProduction::PnLocalSparql10.scan(label.as_bytes());
+    !label.is_empty() && scan.length() == label.len()
+}
+
 /// Match a blank-node label, returning the label bytes (without the
 /// leading `_:`). The label body is the SPARQL 1.0 `PN_LOCAL`
 /// production, scanned by [`iri_namespace`].
@@ -74,6 +82,16 @@ mod tests {
         let s = blank_node_label(&mut inp).unwrap();
         assert_eq!(s, "a.é·b..c\u{203F}".as_bytes());
         assert_eq!(&*inp, b". ");
+    }
+
+    #[test]
+    fn whole_labels() {
+        assert!(is_blank_node_label("b0.x-1"));
+        assert!(is_blank_node_label("1é"));
+        assert!(!is_blank_node_label(""));
+        assert!(!is_blank_node_label("a."));
+        assert!(!is_blank_node_label("-a"));
+        assert!(!is_blank_node_label("a b"));
     }
 
     #[test]

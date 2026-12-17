@@ -25,7 +25,7 @@ pub mod triple_term;
 pub mod utf8;
 pub mod whitespace;
 
-pub use blank::blank_node_label;
+pub use blank::{blank_node_label, is_blank_node_label};
 pub use boolean::boolean_literal;
 pub use iri::{absolute_iri_ref, iri_ref, is_absolute_iri};
 pub use lang::{LangDirection, LangTag, lang_tag};
