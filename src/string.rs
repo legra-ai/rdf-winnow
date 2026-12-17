@@ -52,10 +52,18 @@ fn short_string<'a>(input: &mut Input<'a>, quote: u8, label: &'static str) -> Rd
     loop {
         let before = input.checkpoint();
         let slice: &[u8] = &*input;
-        if slice.is_empty() {
+        // Skip the whole run of plain bytes in one scan.
+        let Some(stop) = memchr::memchr3(quote, b'\\', b'\n', slice) else {
+            if memchr::memchr(b'\r', slice).is_some() {
+                return Err(backtrack(input, label));
+            }
             return Err(ErrMode::Incomplete(Needed::new(1)));
+        };
+        if memchr::memchr(b'\r', &slice[..stop]).is_some() {
+            return Err(backtrack(input, label));
         }
-        match slice[0] {
+        let _ = input.next_slice(stop);
+        match slice[stop] {
             b if b == quote => {
                 let body_len = input.offset_from(&body_start);
                 input.reset(&body_start);
@@ -64,26 +72,17 @@ fn short_string<'a>(input: &mut Input<'a>, quote: u8, label: &'static str) -> Rd
                 let _ = take::<_, _, ErrMode<ContextError>>(1usize).parse_next(input)?;
                 return Ok(body);
             }
-            b'\n' | b'\r' => {
-                return Err(backtrack(input, label));
-            }
             b'\\' => {
                 // Either ECHAR or UCHAR. Attempt UCHAR; fall back to
                 // ECHAR.
-                match try_uchar_or_echar(input) {
-                    Ok(()) => {}
-                    Err(ErrMode::Incomplete(needed)) => {
-                        input.reset(&before);
-                        return Err(ErrMode::Incomplete(needed));
-                    }
-                    Err(e) => {
-                        input.reset(&before);
-                        return Err(e);
-                    }
+                if let Err(error) = try_uchar_or_echar(input) {
+                    input.reset(&before);
+                    return Err(error);
                 }
             }
             _ => {
-                let _ = take::<_, _, ErrMode<ContextError>>(1usize).parse_next(input)?;
+                // A line feed inside a short string.
+                return Err(backtrack(input, label));
             }
         }
     }
@@ -271,6 +270,20 @@ mod tests {
     fn short_quote_rejects_raw_newline() {
         let mut inp = input(b"\"line1\nline2\"");
         assert!(string_literal_quote(&mut inp).is_err());
+    }
+
+    #[test]
+    fn short_quote_rejects_raw_carriage_return() {
+        let mut inp = input(b"\"line1\rline2\"");
+        assert!(matches!(
+            string_literal_quote(&mut inp),
+            Err(ErrMode::Backtrack(_))
+        ));
+        let mut unterminated = input(b"\"line1\rline2");
+        assert!(matches!(
+            string_literal_quote(&mut unterminated),
+            Err(ErrMode::Backtrack(_))
+        ));
     }
 
     #[test]

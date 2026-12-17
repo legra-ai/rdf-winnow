@@ -41,16 +41,26 @@ pub fn blank_node_label<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
         }
     }
 
-    // Tail: (PN_CHARS | '.')* PN_CHARS — strip trailing dots.
-    let mut last_ok = input.checkpoint();
+    // Tail: (PN_CHARS | '.')* PN_CHARS — strip trailing dots. ASCII runs
+    // are scanned whole; other code points are decoded one at a time.
+    let mut last_ok = input.offset_from(&label_start);
     loop {
+        let rest: &[u8] = input;
+        let run = rest.iter().take_while(|&&byte| is_ascii_tail(byte)).count();
+        if let Some(last) = rest[..run].iter().rposition(|&byte| byte != b'.') {
+            last_ok = input.offset_from(&label_start) + last + 1;
+        }
+        let _ = input.next_slice(run);
+        if rest.get(run).is_some_and(u8::is_ascii) {
+            break;
+        }
         let before = input.checkpoint();
         match utf8_char(input) {
             Ok('.') => {
                 // Tentative — keep going; may be followed by PN_CHARS.
             }
             Ok(c) if is_pn_chars(c) => {
-                last_ok = input.checkpoint();
+                last_ok = input.offset_from(&label_start);
             }
             Err(ErrMode::Incomplete(needed)) => {
                 input.reset(&before);
@@ -62,14 +72,17 @@ pub fn blank_node_label<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
             }
         }
     }
-    input.reset(&last_ok);
 
-    let length = input.offset_from(&label_start);
     input.reset(&label_start);
-    let slice: &[u8] = take::<_, _, ErrMode<ContextError>>(length)
+    let slice: &[u8] = take::<_, _, ErrMode<ContextError>>(last_ok)
         .parse_next(input)
         .expect("offset within known prefix must be takeable");
     Ok(slice)
+}
+
+/// An ASCII byte of the label tail: `PN_CHARS` or `.`.
+fn is_ascii_tail(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.')
 }
 
 fn label_err(input: &Input<'_>) -> ErrMode<ContextError> {
@@ -125,6 +138,14 @@ mod tests {
         let mut inp = input(b"_:foo.bar. ");
         let s = blank_node_label(&mut inp).unwrap();
         assert_eq!(s, b"foo.bar");
+        assert_eq!(&*inp, b". ");
+    }
+
+    #[test]
+    fn mixes_ascii_runs_with_unicode_code_points() {
+        let mut inp = input("_:a.é·b..c\u{203F}. ".as_bytes());
+        let s = blank_node_label(&mut inp).unwrap();
+        assert_eq!(s, "a.é·b..c\u{203F}".as_bytes());
         assert_eq!(&*inp, b". ");
     }
 

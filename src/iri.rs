@@ -6,10 +6,10 @@
 //! validation and escape expansion on the returned slice.
 
 use winnow::Parser;
-use winnow::combinator::{alt, delimited, repeat};
-use winnow::error::{AddContext, ContextError, ErrMode, ParserError, StrContext};
-use winnow::stream::Stream;
-use winnow::token::one_of;
+use winnow::combinator::{alt, delimited};
+use winnow::error::{AddContext, ContextError, ErrMode, Needed, ParserError, StrContext};
+use winnow::stream::{Offset, Stream, StreamIsPartial};
+use winnow::token::{one_of, take};
 
 use crate::{Input, RdfResult};
 
@@ -27,13 +27,9 @@ use crate::{Input, RdfResult};
 /// body or missing `<` prefix, or `ErrMode::Incomplete` if the
 /// closing `>` has not been seen.
 pub fn iri_ref<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
-    delimited(
-        b'<',
-        repeat::<_, _, (), _, _>(0.., iri_body_byte).take(),
-        b'>',
-    )
-    .context(StrContext::Label("iri_ref"))
-    .parse_next(input)
+    delimited(b'<', iri_body, b'>')
+        .context(StrContext::Label("iri_ref"))
+        .parse_next(input)
 }
 
 /// Match an `IRIREF` and require its body to be an **absolute** IRI
@@ -84,20 +80,57 @@ pub fn is_absolute_iri(bytes: &[u8]) -> bool {
     iter.all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
-/// Consume either a UCHAR escape or one plain IRI body byte.
-fn iri_body_byte(input: &mut Input<'_>) -> RdfResult<()> {
-    alt((
-        uchar,
-        one_of(|b: u8| {
-            b >= 0x20
-                && !matches!(
-                    b,
-                    b'<' | b'>' | b'"' | b'{' | b'}' | b'|' | b'^' | b'`' | b'\\'
-                )
-        })
-        .void(),
-    ))
-    .parse_next(input)
+/// Whether a byte may appear unescaped in an IRIREF body: at least
+/// `0x20` and outside the forbidden set listed on [`iri_ref`].
+const IRI_PLAIN: [bool; 256] = {
+    let mut table = [false; 256];
+    let mut byte: u8 = 0x20;
+    loop {
+        table[byte as usize] = !matches!(
+            byte,
+            b'<' | b'>' | b'"' | b'{' | b'}' | b'|' | b'^' | b'`' | b'\\'
+        );
+        if byte == u8::MAX {
+            break table;
+        }
+        byte += 1;
+    }
+};
+
+/// Consume an IRIREF body: runs of plain bytes, scanned as whole runs,
+/// separated by UCHAR escapes validated in the same pass. Stops before
+/// the first byte that is neither (the closing `>` on valid input).
+fn iri_body<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
+    let start = input.checkpoint();
+    loop {
+        let remaining: &[u8] = input;
+        let run = remaining
+            .iter()
+            .position(|&byte| !IRI_PLAIN[usize::from(byte)]);
+        let Some(run) = run else {
+            if input.is_partial() {
+                return Err(ErrMode::Incomplete(Needed::new(1)));
+            }
+            input.next_slice(remaining.len());
+            break;
+        };
+        input.next_slice(run);
+        if remaining[run] != b'\\' {
+            break;
+        }
+        let before = input.checkpoint();
+        match uchar(input) {
+            Ok(()) => {}
+            Err(ErrMode::Incomplete(needed)) => return Err(ErrMode::Incomplete(needed)),
+            Err(_) => {
+                input.reset(&before);
+                break;
+            }
+        }
+    }
+    let length = input.offset_from(&start);
+    input.reset(&start);
+    take(length).parse_next(input)
 }
 
 /// UCHAR ::= '\u' HEX{4} | '\U' HEX{8}
@@ -125,6 +158,7 @@ pub(crate) fn hex_digits<const N: usize>(input: &mut Input<'_>) -> RdfResult<()>
 mod tests {
     use winnow::Partial;
     use winnow::error::ErrMode;
+    use winnow::stream::StreamIsPartial;
 
     use super::*;
 
@@ -196,6 +230,22 @@ mod tests {
     fn rejects_bare_backslash() {
         let mut inp = input(br"<foo\x>");
         assert!(iri_ref(&mut inp).is_err());
+    }
+
+    #[test]
+    fn scans_runs_around_escapes() {
+        let mut inp = input(br"<http://ex/a\u0041b\U0001F600c> ");
+        let body = iri_ref(&mut inp).unwrap();
+        assert_eq!(body, br"http://ex/a\u0041b\U0001F600c");
+        assert_eq!(&*inp, b" ");
+    }
+
+    #[test]
+    fn backtracks_on_unterminated_complete_input() {
+        let mut inp = input(b"<http://ex/");
+        let _ = inp.complete();
+        let err = iri_ref(&mut inp).unwrap_err();
+        assert!(matches!(err, ErrMode::Backtrack(_)));
     }
 
     #[test]
