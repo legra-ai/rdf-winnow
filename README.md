@@ -78,6 +78,7 @@ media-oriented datatypes, without changing this crate.
 | `lang_tag` | Parses a language tag and optional text direction. |
 | `numeric_literal` | Parses RDF numeric lexical forms. |
 | `pn_*` | Parses prefixed-name components. |
+| `Delimited` | Finds where an IRI reference or short string ends in complete input, for callers that validate the body themselves. |
 
 ## License
 
