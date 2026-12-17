@@ -13,6 +13,7 @@ use crate::{Input, RdfResult};
 /// Unlike [`crate::iri_ref`], the body has no escapes: the bytes between the
 /// brackets are the IRI. Bytes that are not UTF-8 fail with the label
 /// `full_iri_utf8`.
+#[inline]
 pub fn full_iri<'a>(input: &mut Input<'a>) -> RdfResult<Iri<&'a str>> {
     let window = Window::of(input);
     let Some((&b'<', rest)) = window.split_first() else {

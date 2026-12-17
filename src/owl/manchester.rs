@@ -96,6 +96,7 @@ impl ManchesterPunctuation {
 
 /// Match one Manchester punctuation token. `<` here is the facet; a full
 /// IRI is matched with [`super::full_iri`] where the grammar expects one.
+#[inline]
 pub fn manchester_punctuation(input: &mut Input<'_>) -> RdfResult<ManchesterPunctuation> {
     let window = Window::of(input);
     let Some(&first) = window.first() else {

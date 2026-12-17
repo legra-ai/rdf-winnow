@@ -11,6 +11,7 @@ use crate::{Input, RdfResult};
 /// `owl_comment_utf8`). On partial input the
 /// comment is `Incomplete` until a line break is seen; at the end of
 /// complete input the comment ends there.
+#[inline]
 pub fn owl_comment<'a>(input: &mut Input<'a>) -> RdfResult<&'a str> {
     let window = Window::of(input);
     let Some((&b'#', body)) = window.split_first() else {

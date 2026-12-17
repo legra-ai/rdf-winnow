@@ -23,7 +23,9 @@ pub fn is_blank_node_label(label: &str) -> bool {
 /// production, scanned by [`iri_namespace`].
 pub fn blank_node_label<'a>(input: &mut Input<'a>) -> RdfResult<&'a [u8]> {
     (b'_', b':').parse_next(input)?;
-    NameProduction::PnLocalSparql10.take(input, "blank_node_label")
+    NameProduction::PnLocalSparql10
+        .take(input, "blank_node_label")
+        .map(str::as_bytes)
 }
 
 #[cfg(test)]

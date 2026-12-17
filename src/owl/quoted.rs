@@ -51,6 +51,7 @@ impl<'a> QuotedString<'a> {
 /// backslash is a syntax error, found in the same pass that finds the
 /// closing quote. The text must be UTF-8 (else the label is
 /// `quoted_string_utf8`).
+#[inline]
 pub fn quoted_string<'a>(input: &mut Input<'a>) -> RdfResult<QuotedString<'a>> {
     let window = Window::of(input);
     let Some((&b'"', body)) = window.split_first() else {

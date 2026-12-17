@@ -1,6 +1,6 @@
 [package]
 name = "rdf-winnow"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 authors = ["Jacobus Geluk <jacobus.geluk@dataroad.com>"]
 rust-version = "1.99.1"
@@ -13,7 +13,7 @@ categories = ["parser-implementations"]
 readme = "README.md"
 
 [dependencies]
-iri-namespace = "0.2.30"
+iri-namespace = "0.2.32"
 iri-rfc3987 = "0.3.23"
 memchr = "2"
 winnow = "1"
