@@ -2,8 +2,10 @@
 //!
 //! U+FEFF at the very start of a UTF-8 document says how its bytes are
 //! encoded and is no character of the document. A reader skips one there. A
-//! second one, or one anywhere else, is a character like any other, which
-//! the grammar refuses. A writer never writes one.
+//! second one, or one anywhere else, is a character like any other: the
+//! grammar decides. `PN_CHARS_BASE` includes U+FEFF, so a name may hold it,
+//! and it is refused where only white space may stand. A writer never starts
+//! a document with one.
 
 /// The UTF-8 byte order mark, U+FEFF.
 #[derive(Clone, Copy, Debug)]
