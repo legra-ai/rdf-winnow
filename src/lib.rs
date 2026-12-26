@@ -14,6 +14,7 @@ use winnow::Partial;
 
 pub mod blank;
 pub mod boolean;
+mod byte_order_mark;
 pub mod delimit;
 pub mod iri;
 pub mod lang;
@@ -28,6 +29,7 @@ pub mod whitespace;
 
 pub use blank::{blank_node_label, is_blank_node_label};
 pub use boolean::boolean_literal;
+pub use byte_order_mark::ByteOrderMark;
 pub use delimit::Delimited;
 pub use iri::{absolute_iri_ref, iri_ref, is_absolute_iri};
 pub use lang::{LangDirection, LangTag, lang_tag};
