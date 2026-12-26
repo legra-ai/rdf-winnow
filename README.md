@@ -23,6 +23,7 @@ the distinction between incomplete input and invalid syntax.
 - prefixed-name components;
 - RDF-star/triple-term delimiters;
 - UTF-8 characters, whitespace, and comments;
+- the byte order mark that may start a document;
 - the OWL 2 Functional-Style and Manchester Syntax tokens in [`owl`]:
   full IRIs (validated absolute RFC 3987 IRIs), abbreviated and simple IRIs,
   quoted strings, `nonNegativeInteger`, Manchester numbers, and the
@@ -87,6 +88,7 @@ media-oriented datatypes, without changing this crate.
 | `lang_tag` | Parses a language tag and optional text direction. |
 | `numeric_literal` | Parses RDF numeric lexical forms. |
 | `pn_*` | Parses prefixed-name components. |
+| `ByteOrderMark` | Says how many bytes of a byte order mark to skip at the start of a document, or that more bytes are needed to know. |
 | `Delimited` | Finds where an IRI reference or short string ends in complete input, for callers that validate the body themselves. |
 
 ## License
