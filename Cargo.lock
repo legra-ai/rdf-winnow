@@ -108,9 +108,9 @@ dependencies = [
 
 [[package]]
 name = "iri-namespace"
-version = "0.2.38"
+version = "0.2.42"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60129622429a6efd96a5a9d4ecaa816e940971fc80c2c69d0ab2ee0b40da9bf5"
+checksum = "ef9361429ee4b299a3bf48875fa8b21418e10ef3e48c17de8918d2bd007e1601"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
@@ -121,9 +121,9 @@ dependencies = [
 
 [[package]]
 name = "iri-rfc3987"
-version = "0.3.26"
+version = "0.3.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3686161b8149d5d934892ccf3974154217fa15c55517a6d95de6a2979f0498d"
+checksum = "df4a708d01eb77a7975ef7a3dc79b8041b9b31e759c8950a7ede29f2c8f5388f"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
@@ -229,9 +229,9 @@ dependencies = [
 
 [[package]]
 name = "rhusky"
-version = "2.0.23"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d98a7cae4fafc6ab960a20611a1d9272318ca9385df31a32654974616ee8516"
+checksum = "1214d1604515dc3f14efa2e2744bb99b45ba4dbd696bebfaf1039d8ea2589ae3"
 dependencies = [
  "async-fs-io",
  "tokio",
